@@ -5,7 +5,7 @@ Public AI skill kits, grouped by category. Each kit is standalone: copy `.claude
 | Category | Path | Kits |
 |----------|------|------|
 | **DevOps** | [`devops/`](./devops/) | docker-kit, docker-swarm-kit, k8s-kit, zabbix-kit, elk-kit, grafana-kit |
-| **Software** | [`software/`](./software/) | drawio-kit, runner-kit-3d |
+| **Software** | [`software/`](./software/) | flow-kit, drawio-kit, runner-kit-3d |
 
 Site catalog: [`../index.html`](../index.html) · DevOps docs UI: [`devops/index.html`](./devops/index.html)
 
@@ -14,6 +14,7 @@ Site catalog: [`../index.html`](../index.html) · DevOps docs UI: [`devops/index
 | Kit | Scope | Skills |
 |-----|--------|--------|
 | [drawio-kit](./software/drawio-kit/) | Architecture & technical diagrams (`.drawio`) | `/architecture`, `/flowchart`, `/erd`, `/diagram` |
+| [flow-kit](./software/flow-kit/) | AI builds, human reviews: session memory + locked architecture | `/flow-init`, `/flow-arch`, `/flow-review` |
 | [runner-kit-3d](./software/runner-kit-3d/) | 3D endless-runner games (Three.js skills) | `/runner`, `/runner-new`, `/runner-tune` |
 
 **Live engine demos** (playable games, not the skill package): [`../demos/runner-kit-3d/`](../demos/runner-kit-3d/)
@@ -41,7 +42,7 @@ Pack discovers only `kits/{category}/{kit}/.claude/` (not loose folders under `k
 ```text
 kits/
   devops/           # containers + observability
-  software/         # drawio-kit, runner-kit-3d, …
+  software/         # flow-kit, drawio-kit, runner-kit-3d, …
 demos/
   runner-kit-3d/    # live Three.js engine + sample games
 ```

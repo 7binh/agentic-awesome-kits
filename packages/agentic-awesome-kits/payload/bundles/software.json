@@ -4,6 +4,7 @@
   "description": "All kits under kits/software/",
   "kits": [
     "drawio-kit",
+    "flow-kit",
     "runner-kit-3d"
   ]
 }

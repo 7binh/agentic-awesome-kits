@@ -15,7 +15,7 @@ Skills + rules + templates are copied into the project. Nothing is run against y
 | Category | Kits | Examples |
 |----------|------|----------|
 | **devops** | docker, docker-swarm, k8s, zabbix, elk, grafana | `/dockerfile`, `/deploy`, `/log-check`, `/loki-query` |
-| **software** | drawio-kit, runner-kit-3d | `/architecture`, `/flowchart`, `/erd`, `/diagram`, `/runner`, `/runner-new`, `/runner-tune` |
+| **software** | flow-kit, drawio-kit, runner-kit-3d | `/flow-init`, `/flow-arch`, `/flow-review`, `/architecture`, `/flowchart`, `/erd`, `/diagram`, `/runner`, `/runner-new`, `/runner-tune` |
 
 List everything bundled in this package:
 

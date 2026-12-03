@@ -5,6 +5,7 @@ Role and craft kits for the software delivery lifecycle — same structure as [`
 | Kit | Status | Scope | Skills (highlight) |
 |-----|--------|--------|--------------------|
 | [drawio-kit](./drawio-kit/) | Available | Architecture & technical diagrams (`.drawio` / diagrams.net) | `/architecture`, `/flowchart`, `/erd`, `/diagram` — brain: `DRAWIO-BRAIN.md` |
+| [flow-kit](./flow-kit/) | Available | AI builds, human reviews: session memory + locked architecture (any stack) | `/flow-init`, `/flow-arch`, `/flow-review` |
 | [runner-kit-3d](./runner-kit-3d/) | Available | 3D endless-runner games (Three.js engine skills) | `/runner`, `/runner-new`, `/runner-tune` — brain: `RUNNER-BRAIN.md` · **live:** [`../../demos/runner-kit-3d/`](../../demos/runner-kit-3d/) |
 
 Container and observability kits stay under [`../devops/`](../devops/).

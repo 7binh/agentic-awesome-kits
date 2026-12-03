@@ -1,6 +1,6 @@
 {
   "version": "0.1.3",
-  "packedAt": "2026-07-24T03:09:19.878Z",
+  "packedAt": "2026-12-03T15:03:30.378Z",
   "source": "kits/",
   "kits": [
     {
@@ -82,6 +82,16 @@
       "path": "kits/software/drawio-kit"
     },
     {
+      "id": "flow-kit",
+      "category": "software",
+      "skills": [
+        "flow-arch",
+        "flow-init",
+        "flow-review"
+      ],
+      "path": "kits/software/flow-kit"
+    },
+    {
       "id": "runner-kit-3d",
       "category": "software",
       "skills": [
@@ -96,5 +106,5 @@
     "devops",
     "software"
   ],
-  "skillCount": 32
+  "skillCount": 35
 }
