@@ -31,6 +31,8 @@ $flow-init claude, codex, opencode        Codex
 
 Then open a new session. In **Codex**, also trust the project and type `/hooks` to trust the three hooks, or they do not run.
 
+Already installed an older version? See [Update](#update).
+
 ## Daily use
 
 There is no command to remember. Just talk:
@@ -122,9 +124,64 @@ The other kits in [agentic-awesome-kits](https://github.com/KhaiTrang1995/agenti
 
 ## Update
 
-Run the `npx skills add` command again, then `flow-init` with the same agents. `docs/ai/` is kept, and the skill copies in `.agents/skills/` are replaced with the new version.
+Already using flow-kit in a project? Do this once in that project's root folder. A new install does not need this section.
 
-**Coming from a version without `--team`:** delete the `flow-*` folders in `.agents/skills/` first. Older versions never refreshed those copies, and running one of them (`$flow-init` in Codex, for example) would put the old runtime back. A project with 3 or more services is offered the per-service split when `flow-init` runs.
+**1. Check your version** (optional)
+
+```bash
+grep -q STATE_DIR .flow/flow.mjs && echo "up to date" || echo "update needed"
+```
+
+```powershell
+if (Select-String -Path .flow\flow.mjs -Pattern STATE_DIR -Quiet) { "up to date" } else { "update needed" }
+```
+
+**2. Remove the old skill copies** (only when coming from a version without `--team`)
+
+Older versions never refreshed the skill copies in `.agents/skills/`. Running one of them (`$flow-init` in Codex, for example) puts the old runtime back, so delete them before you update.
+
+```bash
+rm -rf .agents/skills/flow-*
+```
+
+```powershell
+Remove-Item -Recurse -Force .agents\skills\flow-* -ErrorAction SilentlyContinue
+```
+
+**3. Install the skills again**
+
+```bash
+npx skills add 7binh/flow-kit --skill '*'
+```
+
+**4. Run `flow-init` with the agents you chose before**
+
+```text
+/flow-init claude, codex        Claude Code, Antigravity
+$flow-init claude, codex        Codex
+@flow-init claude, codex        OpenCode
+```
+
+Not sure which agents you chose? Look at what the project has:
+
+| File in the project | Agent |
+|---------------------|-------|
+| `.claude/settings.json` that mentions `.flow/flow.mjs` | `claude` |
+| `.codex/hooks.json` | `codex` |
+| `.agents/hooks.json` | `antigravity` |
+| `opencode.json` that lists `docs/ai` | `opencode` |
+
+`flow-init` keeps `docs/ai/` and replaces the runtime, the rules and the skill copies. It asks whether several people work here in parallel branches (one state file per branch), and with 3 or more services it offers one architecture file per service. Both are your choice.
+
+**5. Check and commit**
+
+`git status` should show changes in `.flow/flow.mjs`, the rules (`.claude/rules/flow-core.md` or the flow-kit block in `AGENTS.md`) and the skill folders. `docs/ai/ARCHITECTURE.md` and `STATE.md` stay as they were.
+
+```bash
+git add -A && git commit -m "chore: update flow-kit"
+```
+
+**6. Open a new session** so the new hooks load. In Codex, if the hooks do not run, type `/hooks` and trust them again.
 
 ## Uninstall
 
