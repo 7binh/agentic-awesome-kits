@@ -12,7 +12,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -404,14 +404,22 @@ function syncOpencode() {
   writeJson(record, rules);
 }
 
-/** Put the three skills where each chosen agent looks, unless they are already there. */
+/**
+ * Put the three skills where each chosen agent looks. A copy left by an older version is
+ * replaced: run later, its flow-init would write its old runtime over .flow/.
+ */
 function shareSkills(agents) {
   const from = dirname(HERE);
   const dirs = new Set(agents.map((a) => (a === 'claude' ? '.claude/skills' : '.agents/skills')));
   for (const dir of dirs) {
     for (const name of ['flow-init', 'flow-arch', 'flow-review']) {
+      const src = join(from, name);
       const dest = join(ROOT, dir, name);
-      if (existsSync(join(from, name)) && !existsSync(dest)) cpSync(join(from, name), dest, { recursive: true, dereference: true });
+      if (!existsSync(src) || realPath(dest) === realPath(src)) continue;
+      const fresh = !existsSync(dest);
+      rmSync(dest, { recursive: true, force: true });
+      cpSync(src, dest, { recursive: true, dereference: true });
+      if (!fresh) console.log(`${dir}/${name}: replaced with this version`);
     }
   }
 }

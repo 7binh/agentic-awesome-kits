@@ -31,7 +31,7 @@ Run once per project, and again to add an agent or update the kit. Running it ag
    - Memory loaded twice, by another session hook or a `CLAUDE.md` import: propose keeping one, and remove the other only after a yes.
    - Do not copy into ARCHITECTURE what those files already say well. Point to them.
 
-   If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, go to step 10.
+   If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, go to step 10. Exception: when the scan says 3 or more UNITS and no folder below the root has its own `docs/ai/ARCHITECTURE.md`, offer step 7 first, once; on a no, go to step 10.
 4. Open only what the scan cannot tell you: usually one example each of a page, an endpoint, business logic and data access. Aim for 10 files or fewer.
 5. If the project is empty, propose the smallest stack that fits the user's description and wait for a yes before recording it.
 6. Show the user the Locked list and the Rules you found. Good Locked candidates: database schema, auth, dependency manifests, shared config. Let them correct it.

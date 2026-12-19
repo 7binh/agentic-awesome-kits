@@ -122,7 +122,9 @@ The other kits in [agentic-awesome-kits](https://github.com/KhaiTrang1995/agenti
 
 ## Update
 
-Run the `npx skills add` command again, then `flow-init` with the same agents. `docs/ai/` is kept.
+Run the `npx skills add` command again, then `flow-init` with the same agents. `docs/ai/` is kept, and the skill copies in `.agents/skills/` are replaced with the new version.
+
+**Coming from a version without `--team`:** delete the `flow-*` folders in `.agents/skills/` first. Older versions never refreshed those copies, and running one of them (`$flow-init` in Codex, for example) would put the old runtime back. A project with 3 or more services is offered the per-service split when `flow-init` runs.
 
 ## Uninstall
 
