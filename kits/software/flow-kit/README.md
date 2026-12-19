@@ -62,7 +62,7 @@ If a hook does not run, the rules tell the agent to run `node .flow/flow.mjs ses
 
 ```text
 docs/ai/ARCHITECTURE.md    stack, where things go, rules, locked paths, decisions
-docs/ai/STATE.md           what is in progress, in which files, what is next
+docs/ai/STATE.md           what is in progress, in which files, what is next (per branch in a team)
 .flow/flow.mjs             the hooks, shared by all agents
 AGENTS.md                  only the block between the flow-kit markers
 .claude/settings.json, .codex/hooks.json, .agents/hooks.json, opencode.json
@@ -86,9 +86,24 @@ List what must not change without you under `## Locked` in `ARCHITECTURE.md`:
 
 Paths start at the project root. A bullet can open with several of them; backticks later in the sentence are ignored.
 
-`ARCHITECTURE.md`, `.flow/` and commands that add a package (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, composer, go, dotnet, flutter) are always covered. After changing the list, run `node .flow/flow.mjs sync`: it shows how many files each path covers, warns about paths that match nothing, and refreshes OpenCode's rules.
+`ARCHITECTURE.md`, `.flow/` and commands that add a package (npm, pnpm, yarn, bun, pip, uv, poetry, cargo, composer, go, dotnet, flutter, also with workspace options such as `pnpm --filter api add`) are always covered. Maven and Gradle have no such command: lock `pom.xml` or `build.gradle` instead. After changing the list, run `node .flow/flow.mjs sync`: it shows how many files each path covers, warns about paths that match nothing, and refreshes OpenCode's rules.
 
 **Limits.** This is a guard against drift, not a security boundary. A shell command that writes to a locked source file is not detected, and code that breaks a layer rule in an unlocked file is caught only by the rules and `flow-review`. In Codex and Antigravity, `flow-arch` unlocks everything until that session ends.
+
+## Large projects and teams
+
+A single app needs none of this: `flow-init` turns each part on only when the project calls for it, so a small project keeps the same files and the same cost per session.
+
+**Several services** (`flow-init` proposes it when the scan finds 3 or more folders that build or deploy on their own):
+
+```text
+docs/ai/ARCHITECTURE.md                     services, how they talk, contracts, rules between them
+services/orders/docs/ai/ARCHITECTURE.md     that service's stack, map, rules and Locked paths
+```
+
+The session lists the services and loads the one it was opened in, within the same 6,500 characters. A service's Locked paths start at its folder and apply inside it. `sync` reports them per service. Service files are found with git, so a folder outside git is not listed.
+
+**Team** (`/flow-init ... --team`, or say that several people work here): each branch keeps its state in `docs/ai/state/<branch>.md`, so STATE no longer conflicts on every merge. Delete a branch's file when the branch is merged. OpenCode still loads `docs/ai/STATE.md` only.
 
 ## In a project that already has agent rules
 

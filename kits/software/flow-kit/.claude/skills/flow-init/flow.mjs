@@ -2,7 +2,7 @@
 /**
  * flow-kit runtime for Claude Code, Codex, Antigravity and OpenCode. No dependencies, no network.
  *
- *   node flow.mjs init --agents claude,codex,antigravity,opencode
+ *   node flow.mjs init --agents claude,codex,antigravity,opencode [--team]
  *   node flow.mjs session [agent]   session-start hook: print architecture + state + git position
  *   node flow.mjs guard <agent>     pre-tool hook: stop an architecture change nobody asked for
  *   node flow.mjs unlock <agent>    prompt hook (Codex, Antigravity): the user typed flow-arch, so allow changes
@@ -23,8 +23,12 @@ const AGENTS = ['claude', 'codex', 'antigravity', 'opencode'];
 const RUNTIME = '.flow/flow.mjs';
 const ARCH = 'docs/ai/ARCHITECTURE.md';
 const STATE = 'docs/ai/STATE.md';
+// Team mode: this folder exists, and each branch keeps its own state file in it.
+const STATE_DIR = 'docs/ai/state';
 // Claude Code caps hook output at 10,000 characters; these leave room for the git lines.
+// ARCH_MAX covers everything architectural: the root file, a service's file and the service list.
 const ARCH_MAX = 6500;
+const SERVICE_MAX = 3000;
 const STATE_MAX = 2000;
 const UNFILLED = 'flow:unfilled';
 
@@ -63,7 +67,35 @@ function fit(text, max, rel) {
   return `${cut}\n[CUT: ${rel} is ${t.length} chars, limit ${max}. Read the rest if needed, and tell the user to trim it.]`;
 }
 
-function gitPosition() {
+/** The state file this session reads and writes: STATE.md, or the branch's own file in team mode. */
+function stateFile() {
+  if (!existsSync(join(ROOT, STATE_DIR))) return STATE;
+  const branch = git('branch', '--show-current');
+  return branch ? `${STATE_DIR}/${branch.replace(/[\\/:*?"<>|]/g, '--')}.md` : STATE;
+}
+
+/**
+ * Folders below the root with their own docs/ai/ARCHITECTURE.md (one per service in a
+ * monorepo). None in a single-app project, so it then costs one git call per session.
+ */
+function serviceDirs() {
+  return lines(git('ls-files', '--cached', '--others', '--exclude-standard', '--', `*/${ARCH}`))
+    .map((f) => f.slice(0, -ARCH.length - 1))
+    .filter(Boolean)
+    .sort();
+}
+
+/** The nearest folder above `rel` (a path from the root) that has its own architecture file. */
+function serviceOf(rel) {
+  let dir = dirname(rel);
+  while (dir && dir !== '.' && dir !== '/') {
+    if (existsSync(join(ROOT, dir, ARCH))) return dir.replace(/\\/g, '/');
+    dir = dirname(dir);
+  }
+  return null;
+}
+
+function gitPosition(state) {
   const branch = git('branch', '--show-current');
   const dirty = lines(git('status', '--porcelain'));
   if (!branch && !dirty.length) return '';
@@ -72,11 +104,11 @@ function gitPosition() {
   out.push(...dirty.slice(0, 12).map((l) => `  ${l}`));
   if (dirty.length > 12) out.push(`  … ${dirty.length - 12} more`);
 
-  const stateCommit = git('log', '-1', '--format=%h', '--', STATE);
-  if (stateCommit && !git('status', '--porcelain', '--', STATE)) {
+  const stateCommit = git('log', '-1', '--format=%h', '--', state);
+  if (stateCommit && !git('status', '--porcelain', '--', state)) {
     const newer = lines(git('log', '--format=%h %s', `${stateCommit}..HEAD`));
     if (newer.length) {
-      out.push(`STATE.md is ${newer.length} commit(s) behind; trust git, then refresh it:`);
+      out.push(`${state} is ${newer.length} commit(s) behind; trust git, then refresh it:`);
       out.push(...newer.slice(0, 5).map((l) => `  ${l.slice(0, 100)}`));
     }
   }
@@ -88,10 +120,28 @@ function sessionText() {
   if (!arch || arch.includes(UNFILLED)) {
     return 'flow-kit: no architecture recorded yet. Suggest the user run the flow-init skill once.';
   }
-  const state = read(STATE);
-  const parts = [`<architecture file="${ARCH}">\n${fit(arch, ARCH_MAX, ARCH)}\n</architecture>`];
-  parts.push(`<state file="${STATE}">\n${state ? fit(state, STATE_MAX, STATE) : '(missing)'}\n</state>`);
-  const pos = gitPosition();
+  // Monorepo: list the services, and load the one this session was opened in.
+  const services = serviceDirs();
+  const extra = [];
+  if (services.length) {
+    const shown = services.slice(0, 40).map((d) => `  ${d}`);
+    if (services.length > 40) shown.push(`  … ${services.length - 40} more`);
+    extra.push(`<services>\nThese folders have their own ${ARCH}, which adds rules and Locked paths (from that folder) inside it. Read it before you edit there, and tell subagents to:\n${shown.join('\n')}\n</services>`);
+    const cwd = relative(realPath(ROOT), realPath(process.cwd())).replace(/\\/g, '/');
+    const here = cwd.startsWith('..') ? null : serviceOf(`${cwd}/x`);
+    if (here) {
+      const rel = `${here}/${ARCH}`;
+      extra.push(`<architecture file="${rel}">\n${fit(read(rel) ?? '', SERVICE_MAX, rel)}\n</architecture>`);
+    }
+  }
+  const room = Math.max(2000, ARCH_MAX - extra.join('\n').length);
+  const parts = [`<architecture file="${ARCH}">\n${fit(arch, room, ARCH)}\n</architecture>`, ...extra];
+
+  const sf = stateFile();
+  const state = read(sf);
+  const missing = sf === STATE ? '(missing)' : `(none for this branch yet: create ${sf} with the headings of ${STATE} when there is something to record)`;
+  parts.push(`<state file="${sf}">\n${state ? fit(state, STATE_MAX, sf) : missing}\n</state>`);
+  const pos = gitPosition(sf);
   if (pos) parts.push(`<git>\n${pos}\n</git>`);
   return parts.join('\n');
 }
@@ -115,6 +165,16 @@ function lockedGlobs(arch) {
   return [...openings].flatMap(([, run]) => [...run.matchAll(/`([^`]+)`/g)].map((m) => m[1]));
 }
 
+/** A service's Locked paths start at its folder; this makes them start at the project root. */
+const serviceGlobs = (dir) =>
+  lockedGlobs(read(`${dir}/${ARCH}`) ?? '').map((g) => `${dir}/${g.replace(/\\/g, '/').replace(/^\.?\//, '')}`);
+
+/** Every Locked path in the project: the root file's, then each service's. */
+const allLockedGlobs = () => [...lockedGlobs(read(ARCH) ?? ''), ...serviceDirs().flatMap(serviceGlobs)];
+
+// Every architecture file is locked: the root one and each service's.
+const ARCH_ANYWHERE = `**/${ARCH}`;
+
 function globToRegExp(glob) {
   const g = glob.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/$/, '/**');
   const body = g.replace(/\*\*\/|\*\*|\*|\?|[.+^${}()|[\]\\]/g, (t) => {
@@ -127,8 +187,9 @@ function globToRegExp(glob) {
   return new RegExp(`^${body}$`, process.platform === 'win32' ? 'i' : '');
 }
 
+// Options before the verb are skipped, with their value: `pnpm --filter api add`, `npm --prefix web i`, `yarn workspace api add`.
 const ADD_DEPENDENCY = [
-  /\b(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:install|i|add)\b([^;&|\n]*)/g,
+  /\b(?:npm|pnpm|yarn|bun)(?:\.cmd)?(?:\s+(?:workspace\s+\S+|-[^\s=]+(?:=\S+|\s+(?!(?:install|i|add)\b)[^-\s;&|]\S*)?))*\s+(?:install|i|add)\b([^;&|\n]*)/g,
   /\b(?:pip3?|uv|poetry|cargo)\s+(?:pip\s+)?(?:install|add)\b([^;&|\n]*)/g,
   /\b(?:composer\s+require|go\s+get|dotnet\s+add(?:\s+\S+)?\s+package|(?:flutter|dart)\s+pub\s+add)\b([^;&|\n]*)/g,
 ];
@@ -180,11 +241,13 @@ function guardReason(input) {
     return /docs[\\/]ai[\\/]ARCHITECTURE\.md/i.test(command) && writes.test(command) ? `may rewrite ${ARCH}` : null;
   }
 
-  const globs = [ARCH, '.flow/**', ...lockedGlobs(arch)];
+  const globs = [ARCH_ANYWHERE, '.flow/**', ...lockedGlobs(arch)];
   for (const file of files) {
     const rel = relative(realPath(ROOT), realPath(file)).replace(/\\/g, '/');
     if (rel.startsWith('../')) continue;
-    const hit = globs.find((g) => globToRegExp(g).test(rel));
+    // Only the service the file is in is read: a few existsSync calls, no git.
+    const service = serviceOf(rel);
+    const hit = [...globs, ...(service ? serviceGlobs(service) : [])].find((g) => globToRegExp(g).test(rel));
     if (hit) return `edits ${rel} (locked by \`${hit}\`)`;
   }
   return null;
@@ -328,7 +391,7 @@ function syncOpencode() {
   }
   const record = '.flow/opencode-rules.json';
   const previous = new Set((existsSync(join(ROOT, record)) ? readJson(record) : []).map((r) => JSON.stringify(r)));
-  const locked = [ARCH, '.flow/**', ...lockedGlobs(read(ARCH) ?? '')]
+  const locked = [ARCH, ...serviceDirs().map((d) => `${d}/${ARCH}`), '.flow/**', ...allLockedGlobs()]
     .filter((g) => !g.startsWith('path/to/'))
     .map((g) => g.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/$/, '/**').replace(/\*\*\/?/g, '*'));
   const ask = (action) => (resource) => ({ action, resource, effect: 'ask' });
@@ -376,14 +439,22 @@ function sync() {
     syncOpencode();
     console.log('opencode.json: ask rules refreshed');
   }
-  const arch = read(ARCH) ?? '';
-  const globs = lockedGlobs(arch);
   const files = projectFiles();
+  const report = (globs, from) => {
+    for (const glob of globs) {
+      const n = files.filter((f) => globToRegExp(glob).test(f)).length;
+      console.log(`  ${glob}  ${n ? `${n} file(s)` : `MATCHES NOTHING: write the path from ${from}, or use **/ in front`}`);
+    }
+  };
+  const globs = lockedGlobs(read(ARCH) ?? '');
   console.log(`LOCKED (${globs.length}):${globs.length ? '' : ' nothing'}`);
-  for (const glob of globs) {
-    const n = files.filter((f) => globToRegExp(glob).test(f)).length;
-    console.log(`  ${glob}  ${n ? `${n} file(s)` : 'MATCHES NOTHING: write the path from the project root, or use **/ in front'}`);
+  report(globs, 'the project root');
+  for (const dir of serviceDirs()) {
+    const own = serviceGlobs(dir);
+    console.log(`LOCKED in ${dir} (${own.length}):${own.length ? '' : ' nothing'}`);
+    report(own, `${dir}/`);
   }
+  if (existsSync(join(ROOT, STATE_DIR))) console.log(`STATE: team mode, one file per branch in ${STATE_DIR}/`);
 }
 
 /** What already steers agents here. Found before init writes anything, so it lists only other people's setup. */
@@ -429,9 +500,20 @@ function scan() {
   console.log(sorted.slice(0, 60).map(([d, n]) => `  ${d} (${n})`).join('\n'));
   if (sorted.length > 60) console.log(`  … ${sorted.length - 60} more folders`);
 
-  const manifest = /(^|\/)(package\.json|pyproject\.toml|requirements\.txt|go\.mod|Cargo\.toml|composer\.json|pubspec\.yaml|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|docker-compose\.ya?ml|schema\.prisma)$/;
-  const found = files.filter((f) => manifest.test(f)).slice(0, 15);
-  console.log(`\nMANIFESTS:\n${found.map((f) => `  ${f}`).join('\n') || '  none'}`);
+  const build = /(^|\/)(package\.json|pyproject\.toml|requirements\.txt|go\.mod|Cargo\.toml|composer\.json|pubspec\.yaml|pom\.xml|build\.gradle(\.kts)?|[^/]+\.csproj|Dockerfile)$/;
+  const system = /(^|\/)((docker-)?compose\.ya?ml|schema\.prisma|Chart\.yaml|[^/]+\.proto|openapi\.(ya?ml|json)|[^/]+\.tf)$/;
+  const all = files.filter((f) => build.test(f) || system.test(f));
+  const found = all.slice(0, 30);
+  console.log(`\nMANIFESTS (${all.length}):\n${found.map((f) => `  ${f}`).join('\n') || '  none'}`);
+  if (all.length > 30) console.log(`  … ${all.length - 30} more`);
+
+  // Folders that build or deploy on their own. Three or more: one architecture file each.
+  const units = [...new Set(files.filter((f) => build.test(f) && f.includes('/')).map((f) => dirname(f)))]
+    .filter((d, _, list) => !list.some((o) => o !== d && d.startsWith(`${o}/`)))
+    .sort();
+  console.log(`\nUNITS (${units.length}):${units.length ? '' : ' none besides the root'}`);
+  if (units.length) console.log(`  ${units.slice(0, 40).join(', ')}${units.length > 40 ? ', …' : ''}`);
+  if (units.length >= 3) console.log('  3 or more: propose one architecture file per unit (flow-init step 7).');
   for (const f of found.filter((x) => x.endsWith('package.json')).slice(0, 5)) {
     try {
       const j = JSON.parse(read(f));
@@ -457,6 +539,10 @@ function init() {
     const exists = existsSync(join(ROOT, rel));
     if (!exists) write(rel, template(basename(rel)));
     console.log(`${rel}: ${exists ? 'kept (already exists)' : 'created from template'}`);
+  }
+  if (process.argv.includes('--team') && !existsSync(join(ROOT, STATE_DIR))) {
+    write(`${STATE_DIR}/.gitkeep`, '');
+    console.log(`${STATE_DIR}/: created. Each branch now keeps its own state file there; ${STATE} stays for a detached HEAD`);
   }
   shareSkills(agents);
   if (agents.some((a) => a !== 'claude')) {

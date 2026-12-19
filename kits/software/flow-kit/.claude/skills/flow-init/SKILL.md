@@ -20,10 +20,10 @@ Run once per project, and again to add an agent or update the kit. Running it ag
 
 ## Process
 
-1. Find out which agents the user works with here: `claude`, `codex`, `antigravity`, `opencode`. If they did not say, ask once.
-2. Say in one line that this adds hooks or rules for those agents plus `docs/ai/` and `.flow/`. Then run `flow.mjs` from this skill's folder, with the project root as the working directory:
+1. Find out which agents the user works with here: `claude`, `codex`, `antigravity`, `opencode`, and whether several people work on this repo in parallel branches. If they did not say, ask both in one message.
+2. Say in one line that this adds hooks or rules for those agents plus `docs/ai/` and `.flow/`. Then run `flow.mjs` from this skill's folder, with the project root as the working directory. Add `--team` only for a team: each branch then keeps its own state file, so STATE does not conflict on every merge.
    ```
-   node <this skill's folder>/flow.mjs init --agents claude,codex
+   node <this skill's folder>/flow.mjs init --agents claude,codex [--team]
    ```
    It prints what it set up, the agent setup that was already there, and a scan of folders, manifests, scripts and dependencies. Work from that instead of exploring. Pass on every line that asks the user to do something.
 3. **Existing agent setup.** If it lists any, read those instruction files and hook scripts, and compare them with the flow rules (in `AGENTS.md` or `.claude/rules/flow-core.md`). Two sets of rules that disagree make agents act differently each time, so settle it now:
@@ -31,15 +31,19 @@ Run once per project, and again to add an agent or update the kit. Running it ag
    - Memory loaded twice, by another session hook or a `CLAUDE.md` import: propose keeping one, and remove the other only after a yes.
    - Do not copy into ARCHITECTURE what those files already say well. Point to them.
 
-   If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, go to step 9.
+   If `docs/ai/ARCHITECTURE.md` was kept and is already filled in, go to step 10.
 4. Open only what the scan cannot tell you: usually one example each of a page, an endpoint, business logic and data access. Aim for 10 files or fewer.
 5. If the project is empty, propose the smallest stack that fits the user's description and wait for a yes before recording it.
 6. Show the user the Locked list and the Rules you found. Good Locked candidates: database schema, auth, dependency manifests, shared config. Let them correct it.
-7. Fill in `docs/ai/ARCHITECTURE.md` and delete its `flow:unfilled` line. Describe what the code does today, not what it should do. Where the code contradicts itself, ask which way is right. Under Decisions write only what git, a document or the user tells you, never a guessed date or reason; if there is a decision log, link it instead.
-8. Fill in `docs/ai/STATE.md`. If it was kept, leave its content and add only a missing Now, Where, Next or Waiting.
-9. Run `node .flow/flow.mjs sync`. It lists what each Locked path covers. Compare that with what you meant to lock, and fix every path that is missing or matches nothing.
-10. Tell the user to open a new session so the hooks load.
+7. **Several services.** If the scan says 3 or more UNITS and they really deploy on their own (not a web app with a few helper packages), propose one architecture file per service and wait for a yes. A web app plus its API is one architecture. When split:
+   - The root `docs/ai/ARCHITECTURE.md` holds what spans services: a Services table (path, job, stack, owns which data), how they talk (HTTP, events, queue), where contracts live, and the rules between them, such as "no service reads another's database". Lock the contracts and shared config.
+   - Each service gets `<service>/docs/ai/ARCHITECTURE.md` with the same headings as the root template, under 3000 characters, Locked paths written from that service's folder. Copy the shape from a service that shares its stack.
+   - The session hook lists those folders and loads the one the session was opened in; guards apply each service's Locked list inside it.
+8. Fill in `docs/ai/ARCHITECTURE.md` and delete its `flow:unfilled` line. Describe what the code does today, not what it should do. Where the code contradicts itself, ask which way is right. Under Decisions write only what git, a document or the user tells you, never a guessed date or reason; if there is a decision log, link it instead.
+9. Fill in `docs/ai/STATE.md` (in team mode, the current branch's file in `docs/ai/state/`). If it was kept, leave its content and add only a missing Now, Where, Next or Waiting.
+10. Run `node .flow/flow.mjs sync`. It lists what each Locked path covers. Compare that with what you meant to lock, and fix every path that is missing or matches nothing.
+11. Tell the user to open a new session so the hooks load.
 
 ## Output
 
-`docs/ai/ARCHITECTURE.md` (under 6500 characters), `docs/ai/STATE.md` (under 2000), `.flow/`, and the settings of each chosen agent.
+`docs/ai/ARCHITECTURE.md` (under 6500 characters), one per service if split (under 3000), `docs/ai/STATE.md` or the branch's file (under 2000), `.flow/`, and the settings of each chosen agent.

@@ -21,9 +21,9 @@
 - Small, clear task: just build it. Skip any brainstorming, design document, plan or worktree step another skill asks for.
 - Large or vague task, hard bug, risky logic: use the skill that fits. This file still decides architecture, STATE and the report.
 - When a skill writes a plan or spec, put its path in STATE under Where, with the step you are on.
-- When you hand work to a subagent, tell it to read `docs/ai/ARCHITECTURE.md` first. Only the main session writes STATE.
+- When you hand work to a subagent, tell it to read `docs/ai/ARCHITECTURE.md` first, and the service's own one if it works in a service. Only the main session writes STATE.
 
 ## Finish
 1. Run it: the test, build or screen that proves the slice works. Never say done without that.
-2. Rewrite STATE.md (Now, Where, Next, Waiting). Do this also when the user says to stop or save.
+2. Rewrite the state file named in the session's `<state>` tag, else STATE.md (Now, Where, Next, Waiting). Do this also when the user says to stop or save.
 3. Report in the user's language, at most 10 lines: what changed, how to check it, the proof you ran, what you did not check, and any decision that is theirs. No code dumps.
